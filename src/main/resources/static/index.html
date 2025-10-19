@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NL → SQL Converter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0e1a 0%, #1a1f2e 50%, #0f0a15 100%);
+            color: #e2e8f0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            padding: 1rem;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(255, 107, 53, 0.3);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background: rgba(20, 25, 45, 0.95);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 107, 53, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(255, 107, 53, 0.4);
+            box-shadow: 0 12px 40px rgba(255, 107, 53, 0.2);
+        }
+
+        .card h2 {
+            color: #ff6b35;
+            margin-bottom: 1rem;
+            font-size: 1.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+            border-radius: 50%;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #0a0e1a;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 0.75rem;
+            background: rgba(10, 14, 26, 0.8);
+            border: 2px solid rgba(255, 107, 53, 0.3);
+            border-radius: 0.5rem;
+            color: #e2e8f0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        input[type="file"]:hover {
+            border-color: #ff6b35;
+            background: rgba(10, 14, 26, 1);
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+            color: #0a0e1a;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 107, 53, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 107, 53, 0.1);
+            color: #ff6b35;
+            border: 1px solid rgba(255, 107, 53, 0.3);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 107, 53, 0.2);
+            border-color: #ff6b35;
+        }
+
+        .status {
+            margin-top: 0.75rem;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+
+        .status.success {
+            background: rgba(34, 197, 94, 0.1);
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .schema-toggle {
+            cursor: pointer;
+            padding: 1rem;
+            background: rgba(255, 107, 53, 0.1);
+            border: 2px solid rgba(255, 107, 53, 0.3);
+            border-radius: 0.75rem;
+            text-align: center;
+            font-weight: 600;
+            color: #ff6b35;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+        }
+
+        .schema-toggle:hover {
+            background: rgba(255, 107, 53, 0.2);
+            border-color: #ff6b35;
+            transform: scale(1.02);
+        }
+
+        .schema-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            overflow: auto;
+            padding: 2rem;
+        }
+
+        .schema-modal.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .close-modal {
+            position: sticky;
+            top: 1rem;
+            right: 1rem;
+            float: right;
+            font-size: 2rem;
+            color: #ff6b35;
+            cursor: pointer;
+            background: rgba(20, 25, 45, 0.95);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            border: 2px solid #ff6b35;
+        }
+
+        .close-modal:hover {
+            background: #ff6b35;
+            color: #0a0e1a;
+        }
+
+        .schema-diagram {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            padding: 2rem;
+            justify-content: center;
+            clear: both;
+        }
+
+        .table-box {
+            background: rgba(20, 25, 45, 0.98);
+            border: 2px solid rgba(255, 107, 53, 0.4);
+            border-radius: 0.75rem;
+            width: 260px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .table-box:hover {
+            border-color: #ff6b35;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 32px rgba(255, 107, 53, 0.3);
+        }
+
+        .table-header {
+            background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+            padding: 1rem;
+            font-weight: 700;
+            color: #0a0e1a;
+            font-size: 1.1rem;
+            text-align: center;
+        }
+
+        .table-body {
+            padding: 0;
+        }
+
+        .field-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid rgba(255, 107, 53, 0.2);
+        }
+
+        .field-row:last-child {
+            border-bottom: none;
+        }
+
+        .field-name {
+            color: #e2e8f0;
+            font-weight: 500;
+        }
+
+        .field-type {
+            color: #ff6b35;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 0.75rem;
+            background: rgba(10, 14, 26, 0.8);
+            border: 2px solid rgba(255, 107, 53, 0.3);
+            border-radius: 0.5rem;
+            color: #e2e8f0;
+            font-size: 1rem;
+            resize: vertical;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #ff6b35;
+            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+        }
+
+        pre {
+            background: rgba(10, 14, 26, 0.8);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            color: #22c55e;
+            overflow-x: auto;
+            border: 1px solid rgba(255, 107, 53, 0.2);
+            font-size: 0.9rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            background: rgba(10, 14, 26, 0.6);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 107, 53, 0.2);
+        }
+
+        th {
+            background: rgba(255, 107, 53, 0.2);
+            color: #ff6b35;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: rgba(255, 107, 53, 0.1);
+        }
+
+        .history-item {
+            background: rgba(10, 14, 26, 0.6);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.75rem;
+            border-left: 3px solid #ff6b35;
+            transition: all 0.3s ease;
+        }
+
+        .history-item:hover {
+            background: rgba(10, 14, 26, 0.8);
+            transform: translateX(5px);
+        }
+
+        .history-item strong {
+            color: #ff6b35;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .history-item .nl {
+            color: #60a5fa;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .history-item .sql {
+            color: #22c55e;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            display: block;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 107, 53, 0.3);
+            border-top-color: #ff6b35;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Natural Language → SQL Converter</h1>
+
+        <div class="main-grid">
+            <!-- Upload Section -->
+            <div class="card fade-in">
+                <h2><span class="section-number">1</span> Upload Database</h2>
+                <input id="fileInput" type="file" accept=".db,.sqlite,.xlsx">
+                <button id="uploadBtn" class="btn btn-primary" style="margin-top: 1rem; width: 100%;">
+                    📤 Upload Database
+                </button>
+                <div id="uploadStatus"></div>
+            </div>
+
+            <!-- Query Input -->
+            <div class="card fade-in" id="queryCard" style="display:none;">
+                <h2><span class="section-number">2</span> Ask Question</h2>
+                <textarea id="nlQuery" rows="4" placeholder="e.g., How many albums are there per artist?"></textarea>
+                <button id="generateBtn" class="btn btn-primary" style="margin-top: 1rem; width: 100%;">
+                    ⚡ Generate & Execute SQL
+                </button>
+            </div>
+
+            <!-- Schema Display -->
+            <div class="card fade-in" id="schemaCard" style="display:none;">
+                <h2><span class="section-number">📊</span> Database Schema</h2>
+                <div id="schemaInfo"></div>
+                <div class="schema-toggle" id="schemaToggle">
+                    🔍 View Database Flowchart
+                </div>
+            </div>
+
+            <!-- Results -->
+            <div class="card fade-in" id="resultsCard" style="display:none;">
+                <h2><span class="section-number">3</span> Results</h2>
+                <pre id="sqlOutput"></pre>
+                <div id="resultTable"></div>
+            </div>
+
+            <!-- History -->
+            <div class="card fade-in full-width">
+                <h2><span class="section-number">📜</span> Query History</h2>
+                <div id="historyList"></div>
+                <button id="refreshHistory" class="btn btn-secondary" style="margin-top: 1rem;">
+                    🔄 Refresh History
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schema Modal -->
+    <div class="schema-modal" id="schemaModal">
+        <div class="modal-content">
+            <div class="close-modal" id="closeModal">×</div>
+            <h1 style="text-align: center; margin-bottom: 2rem;">📊 Database Schema Diagram</h1>
+            <div class="schema-diagram" id="schemaDiagram"></div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedPath = "";
+        let schemaData = null;
+
+        document.getElementById("uploadBtn").addEventListener("click", async () => {
+            const fileInput = document.getElementById("fileInput");
+            if (!fileInput.files.length) {
+                alert("Please select a file first!");
+                return;
+            }
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            
+            const statusEl = document.getElementById("uploadStatus");
+            statusEl.innerHTML = '<div class="loading"></div>';
+            statusEl.className = 'status';
+            
+            const res = await fetch("/api/upload", { method: "POST", body: formData });
+            uploadedPath = await res.text();
+            
+            statusEl.className = 'status success';
+            statusEl.textContent = "✅ File uploaded successfully!";
+            
+            loadSchema(uploadedPath);
+        });
+
+        async function loadSchema(path) {
+            const res = await fetch("/api/schema", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ databasePath: path })
+            });
+            const data = await res.json();
+            if (data.error) {
+                alert("Error loading schema: " + data.error);
+                return;
+            }
+            schemaData = data.schema;
+            document.getElementById("schemaCard").style.display = "block";
+            document.getElementById("queryCard").style.display = "block";
+            renderSchemaInfo(data.schema);
+        }
+
+        function renderSchemaInfo(schemaText) {
+            const tables = schemaText.split('\n\n').filter(t => t.trim());
+            const tableCount = tables.length;
+            document.getElementById("schemaInfo").innerHTML = `
+                <p style="color: #94a3b8; font-size: 0.95rem;">
+                    Database contains <strong style="color: #ff6b35;">${tableCount} tables</strong>. 
+                    Click below to view the detailed schema diagram.
+                </p>
+            `;
+        }
+
+        document.getElementById("schemaToggle").addEventListener("click", () => {
+            if (!schemaData) return;
+            document.getElementById("schemaModal").classList.add("active");
+            renderSchemaFlowchart(schemaData);
+        });
+
+        document.getElementById("closeModal").addEventListener("click", () => {
+            document.getElementById("schemaModal").classList.remove("active");
+        });
+
+        function renderSchemaFlowchart(schemaText) {
+            const container = document.getElementById("schemaDiagram");
+            container.innerHTML = "";
+
+            const lines = schemaText.split('\n');
+            let currentTable = null;
+            let currentFields = [];
+
+            lines.forEach(line => {
+                if (line.startsWith('Table: ')) {
+                    if (currentTable) {
+                        createTableBox(container, currentTable, currentFields);
+                    }
+                    currentTable = line.substring(7);
+                    currentFields = [];
+                } else if (line.startsWith(' - ')) {
+                    const parts = line.substring(3).split(' (');
+                    if (parts.length === 2) {
+                        const name = parts[0];
+                        const type = parts[1].replace(')', '');
+                        currentFields.push({ name, type });
+                    }
+                }
+            });
+
+            if (currentTable) {
+                createTableBox(container, currentTable, currentFields);
+            }
+        }
+
+        function createTableBox(container, tableName, fields) {
+            const box = document.createElement('div');
+            box.className = 'table-box fade-in';
+            
+            let html = `<div class="table-header">📋 ${tableName}</div><div class="table-body">`;
+            fields.forEach(field => {
+                html += `<div class="field-row">
+                    <span class="field-name">${field.name}</span>
+                    <span class="field-type">${field.type}</span>
+                </div>`;
+            });
+            html += '</div>';
+            
+            box.innerHTML = html;
+            container.appendChild(box);
+        }
+
+        document.getElementById("generateBtn").addEventListener("click", async () => {
+            const naturalQuery = document.getElementById("nlQuery").value.trim();
+            if (!naturalQuery) return alert("Enter a natural language question!");
+
+            const res = await fetch("/api/query", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ naturalQuery, databasePath: uploadedPath })
+            });
+            const data = await res.json();
+            if (data.error) {
+                alert("Error: " + data.error);
+                return;
+            }
+            document.getElementById("resultsCard").style.display = "block";
+            document.getElementById("sqlOutput").textContent = data.sqlQuery;
+            renderResults(data.resultJson);
+            loadHistory();
+        });
+
+        function renderResults(resultJson) {
+            const results = JSON.parse(resultJson);
+            if (!results.length) {
+                document.getElementById("resultTable").innerHTML = "<p style='color: #94a3b8;'>No results found.</p>";
+                return;
+            }
+            const headers = Object.keys(results[0]);
+            let html = "<table><thead><tr>";
+            headers.forEach(h => html += `<th>${h}</th>`);
+            html += "</tr></thead><tbody>";
+            results.forEach(row => {
+                html += "<tr>";
+                headers.forEach(h => html += `<td>${row[h]}</td>`);
+                html += "</tr>";
+            });
+            html += "</tbody></table>";
+            document.getElementById("resultTable").innerHTML = html;
+        }
+
+        async function loadHistory() {
+            const res = await fetch("/api/history");
+            const data = await res.json();
+            const container = document.getElementById("historyList");
+            
+            if (!data.length) {
+                container.innerHTML = "<p style='color: #94a3b8; text-align: center;'>No query history yet.</p>";
+                return;
+            }
+            
+            container.innerHTML = "";
+            data.reverse().slice(0, 10).forEach(h => {
+                const div = document.createElement("div");
+                div.className = "history-item fade-in";
+                div.innerHTML = `
+                    <strong>🕒 ${h.timestamp}</strong>
+                    <span class='nl'>${h.naturalLanguageQuery}</span>
+                    <code class='sql'>${h.sqlQuery}</code>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        document.getElementById("refreshHistory").addEventListener("click", loadHistory);
+        window.onload = loadHistory;
+    </script>
+</body>
+</html>
